@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WODCam - 連拍＋變焦＋閃光燈</title>
+  <title>WODCam - 連拍＋變焦＋閃光燈＋本機暫存</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -41,20 +41,33 @@
       align-items: center;
       border-bottom: 1px solid #334155;
       z-index: 10;
+      gap: 8px;
     }
 
     header h1 {
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .badge {
-      font-size: 0.75rem;
-      padding: 3px 9px;
+      font-size: 0.72rem;
+      padding: 3px 8px;
       border-radius: 999px;
       background: #334155;
       color: var(--accent);
       font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.db-ok {
+      color: var(--success);
     }
 
     .viewport {
@@ -92,7 +105,7 @@
       top: 12px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid var(--success);
       color: #fff;
       font-size: 0.78rem;
@@ -385,7 +398,10 @@
 
   <header>
     <h1>📦 WODCam 連拍模式</h1>
-    <span class="badge" id="countBadge">已拍 0 張</span>
+    <div class="header-badges">
+      <span class="badge db-ok" id="dbBadge">DB 載入中</span>
+      <span class="badge" id="countBadge">已拍 0 張</span>
+    </div>
   </header>
 
   <div class="viewport">
@@ -397,7 +413,7 @@
       <div style="font-size: 2rem;">📸</div>
       <h2 style="font-size: 1.05rem;">連續拍攝測試</h2>
       <p id="overlayText" style="font-size: 0.85rem; color: var(--muted); line-height: 1.5;">
-        按下方「啟動相機」後，可搭配變焦與閃光燈直接連續按快門拍照。
+        照片會自動暫存在手機 IndexedDB，關掉或重整分頁也不會遺失（按「全部清除」才會清空）。
       </p>
       <button class="primary-btn" id="startBtn">啟動相機</button>
       <button class="secondary-btn" id="nativeFallbackBtn">📱 改用原生相機（單張）</button>
@@ -417,7 +433,7 @@
   <!-- 連拍縮圖列 -->
   <div class="strip-section">
     <div class="strip-header">
-      <span>連拍暫存列（點縮圖放大／刪除）</span>
+      <span>本機暫存列（重整／關分頁仍保留）</span>
       <button class="clear-btn" id="clearAllBtn">全部清除</button>
     </div>
     <div class="strip-list" id="stripList">
@@ -452,6 +468,10 @@
   </div>
 
   <script>
+    const DB_NAME = 'WODCamDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'burst_photos';
+
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const flashOverlay = document.getElementById('flashOverlay');
@@ -469,6 +489,7 @@
     const zoomVal = document.getElementById('zoomVal');
     const torchBtn = document.getElementById('torchBtn');
 
+    const dbBadge = document.getElementById('dbBadge');
     const countBadge = document.getElementById('countBadge');
     const stripList = document.getElementById('stripList');
     const clearAllBtn = document.getElementById('clearAllBtn');
@@ -481,17 +502,110 @@
     const zoomModalBtn = document.getElementById('zoomModalBtn');
     const deletePhotoBtn = document.getElementById('deletePhotoBtn');
 
+    let db = null;
     let stream = null;
     let videoTrack = null;
     let capabilities = {};
     let facingMode = 'environment';
     let torchOn = false;
-    let photos = [];
+    let photos = []; // { id, src, width, height, createdAt }
     let viewingIndex = -1;
     let isSwitching = false;
     let toastTimer = null;
     let zoomTimer = null;
 
+    /* ---------------- IndexedDB 儲存層 ---------------- */
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('瀏覽器不支援 IndexedDB'));
+          return;
+        }
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = (event) => {
+          const database = event.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+          }
+        };
+
+        request.onsuccess = (event) => {
+          db = event.target.result;
+          resolve(db);
+        };
+
+        request.onerror = () => {
+          reject(request.error || new Error('開啟 IndexedDB 失敗'));
+        };
+      });
+    }
+
+    function dbGetAllPhotos() {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve([]);
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbAddPhoto(photoObj) {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve(null);
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.add(photoObj);
+        req.onsuccess = () => resolve(req.result); // 回傳自動產生的 id
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDeletePhoto(id) {
+      return new Promise((resolve, reject) => {
+        if (!db || id == null) return resolve();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbClearAllPhotos() {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.clear();
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function initStorageAndRestore() {
+      try {
+        await openDatabase();
+        const saved = await dbGetAllPhotos();
+        saved.sort((a, b) => (a.id || 0) - (b.id || 0));
+        photos = saved;
+        dbBadge.textContent = '本機暫存已啟用';
+        dbBadge.className = 'badge db-ok';
+        renderStrip();
+        if (photos.length > 0) {
+          showToast(`已還原 ${photos.length} 張本機暫存照片`);
+        }
+      } catch (err) {
+        console.warn('IndexedDB 不可用:', err);
+        dbBadge.textContent = '僅記憶體暫存';
+        dbBadge.className = 'badge';
+        renderStrip();
+      }
+    }
+
+    /* ---------------- 相機控制層 ---------------- */
     function resetOpticsUI() {
       zoomSlider.disabled = true;
       zoomSlider.min = 1;
@@ -604,11 +718,12 @@
       }
     });
 
+    /* ---------------- 照片新增、縮圖與檢視 ---------------- */
     function showToast(text) {
       shotToast.textContent = text;
       shotToast.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => shotToast.classList.remove('show'), 900);
+      toastTimer = setTimeout(() => shotToast.classList.remove('show'), 1100);
     }
 
     function renderStrip() {
@@ -628,6 +743,24 @@
       stripList.scrollLeft = stripList.scrollWidth;
     }
 
+    async function saveNewPhoto(src, width, height, labelPrefix = '') {
+      const record = {
+        src,
+        width,
+        height,
+        createdAt: Date.now()
+      };
+      try {
+        const assignedId = await dbAddPhoto(record);
+        if (assignedId != null) record.id = assignedId;
+      } catch (err) {
+        console.warn('寫入 IndexedDB 失敗，保留於記憶體:', err);
+      }
+      photos.push(record);
+      renderStrip();
+      showToast(`已暫存第 ${photos.length} 張${labelPrefix}`);
+    }
+
     function takeBurstPhoto() {
       if (!video.videoWidth || !video.videoHeight) return;
 
@@ -642,9 +775,7 @@
       ctx.drawImage(video, 0, 0, w, h);
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      photos.push({ src: dataUrl, width: w, height: h });
-      renderStrip();
-      showToast(`已加入第 ${photos.length} 張`);
+      saveNewPhoto(dataUrl, w, h);
     }
 
     function openModal(idx) {
@@ -678,9 +809,7 @@
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          photos.push({ src: ev.target.result, width: img.naturalWidth, height: img.naturalHeight });
-          renderStrip();
-          showToast(`已加入第 ${photos.length} 張（原生）`);
+          saveNewPhoto(ev.target.result, img.naturalWidth, img.naturalHeight, '（原生）');
         };
         img.src = ev.target.result;
       };
@@ -688,9 +817,16 @@
       nativeInput.value = '';
     });
 
-    clearAllBtn.addEventListener('click', () => {
+    clearAllBtn.addEventListener('click', async () => {
+      if (photos.length === 0) return;
+      try {
+        await dbClearAllPhotos();
+      } catch (err) {
+        console.warn('清除 IndexedDB 失敗:', err);
+      }
       photos = [];
       renderStrip();
+      showToast('已清除所有暫存照片');
     });
 
     closeModalBtn.addEventListener('click', () => {
@@ -703,8 +839,16 @@
       zoomModalBtn.textContent = isZoomed ? '縮小' : '🔍 放大';
     });
 
-    deletePhotoBtn.addEventListener('click', () => {
+    deletePhotoBtn.addEventListener('click', async () => {
       if (viewingIndex >= 0 && viewingIndex < photos.length) {
+        const target = photos[viewingIndex];
+        try {
+          if (target && target.id != null) {
+            await dbDeletePhoto(target.id);
+          }
+        } catch (err) {
+          console.warn('刪除單張 IndexedDB 資料失敗:', err);
+        }
         photos.splice(viewingIndex, 1);
         renderStrip();
       }
@@ -718,6 +862,9 @@
         overlayMsg.classList.remove('hidden');
       }
     });
+
+    // 啟動時先還原 IndexedDB 暫存照片
+    initStorageAndRestore();
   </script>
 </body>
 </html>
