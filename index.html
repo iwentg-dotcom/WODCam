@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WODCam - 連續拍攝測試</title>
+  <title>WODCam - 連拍＋變焦＋閃光燈</title>
   <style>
     :root {
       --bg: #0f172a;
       --panel: #1e293b;
       --accent: #38bdf8;
       --success: #22c55e;
+      --warn: #f59e0b;
       --danger: #ef4444;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -72,7 +73,6 @@
       object-fit: cover;
     }
 
-    /* 快門閃爍回饋（不擋畫面、不中斷連拍） */
     .flash-overlay {
       position: absolute;
       inset: 0;
@@ -146,6 +146,69 @@
       font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
+    }
+
+    /* 變焦與閃光燈工具列 */
+    .optics-bar {
+      background: #131c31;
+      border-top: 1px solid #334155;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .zoom-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .zoom-wrap label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    input[type="range"]:disabled {
+      opacity: 0.35;
+    }
+
+    .zoom-val {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 40px;
+      text-align: right;
+    }
+
+    .torch-btn {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .torch-btn.on {
+      background: var(--warn);
+      color: #0f172a;
+      border-color: var(--warn);
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
     }
 
     /* 連拍縮圖列 */
@@ -334,11 +397,21 @@
       <div style="font-size: 2rem;">📸</div>
       <h2 style="font-size: 1.05rem;">連續拍攝測試</h2>
       <p id="overlayText" style="font-size: 0.85rem; color: var(--muted); line-height: 1.5;">
-        按下方「啟動相機」後，可直接連續按快門拍照，不會每次跳出預覽中斷。
+        按下方「啟動相機」後，可搭配變焦與閃光燈直接連續按快門拍照。
       </p>
       <button class="primary-btn" id="startBtn">啟動相機</button>
       <button class="secondary-btn" id="nativeFallbackBtn">📱 改用原生相機（單張）</button>
     </div>
+  </div>
+
+  <!-- 變焦＋閃光燈控制列 -->
+  <div class="optics-bar">
+    <div class="zoom-wrap">
+      <label for="zoomSlider">🔍 變焦</label>
+      <input type="range" id="zoomSlider" min="1" max="1" step="0.1" value="1" disabled />
+      <span class="zoom-val" id="zoomVal">N/A</span>
+    </div>
+    <button class="torch-btn" id="torchBtn" disabled>💡 閃光燈</button>
   </div>
 
   <!-- 連拍縮圖列 -->
@@ -392,6 +465,10 @@
     const switchBtn = document.getElementById('switchBtn');
     const shutterBtn = document.getElementById('shutterBtn');
 
+    const zoomSlider = document.getElementById('zoomSlider');
+    const zoomVal = document.getElementById('zoomVal');
+    const torchBtn = document.getElementById('torchBtn');
+
     const countBadge = document.getElementById('countBadge');
     const stripList = document.getElementById('stripList');
     const clearAllBtn = document.getElementById('clearAllBtn');
@@ -405,11 +482,26 @@
     const deletePhotoBtn = document.getElementById('deletePhotoBtn');
 
     let stream = null;
+    let videoTrack = null;
+    let capabilities = {};
     let facingMode = 'environment';
-    let photos = []; // { src, width, height }
+    let torchOn = false;
+    let photos = [];
     let viewingIndex = -1;
     let isSwitching = false;
     let toastTimer = null;
+    let zoomTimer = null;
+
+    function resetOpticsUI() {
+      zoomSlider.disabled = true;
+      zoomSlider.min = 1;
+      zoomSlider.max = 1;
+      zoomSlider.value = 1;
+      zoomVal.textContent = 'N/A';
+      torchOn = false;
+      torchBtn.disabled = true;
+      torchBtn.classList.remove('on');
+    }
 
     function stopCamera() {
       if (stream) {
@@ -418,10 +510,33 @@
         });
         stream = null;
       }
+      videoTrack = null;
+      capabilities = {};
+      resetOpticsUI();
       try {
         video.pause();
         video.srcObject = null;
       } catch (_) {}
+    }
+
+    function setupOpticsCapabilities() {
+      if (!videoTrack) return;
+      capabilities = typeof videoTrack.getCapabilities === 'function' ? videoTrack.getCapabilities() : {};
+      const settings = typeof videoTrack.getSettings === 'function' ? videoTrack.getSettings() : {};
+
+      if (capabilities.zoom && typeof capabilities.zoom.min === 'number' && typeof capabilities.zoom.max === 'number') {
+        zoomSlider.min = capabilities.zoom.min;
+        zoomSlider.max = capabilities.zoom.max;
+        zoomSlider.step = capabilities.zoom.step || 0.1;
+        const curZoom = settings.zoom || capabilities.zoom.min;
+        zoomSlider.value = curZoom;
+        zoomSlider.disabled = false;
+        zoomVal.textContent = `${Number(curZoom).toFixed(1)}x`;
+      }
+
+      if (capabilities.torch) {
+        torchBtn.disabled = false;
+      }
     }
 
     async function startCamera() {
@@ -443,6 +558,7 @@
         try {
           stream = await navigator.mediaDevices.getUserMedia(opt);
           video.srcObject = stream;
+          videoTrack = stream.getVideoTracks()[0] || null;
           await video.play();
           ok = true;
           break;
@@ -453,12 +569,40 @@
         }
       }
 
-      if (!ok) {
+      if (ok) {
+        setupOpticsCapabilities();
+      } else {
         overlayMsg.classList.remove('hidden');
         overlayText.textContent = `網頁連拍鏡頭無法開啟（${lastErr ? lastErr.name : '錯誤'}）。可改用「原生相機（單張）」。`;
       }
       isSwitching = false;
     }
+
+    zoomSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      zoomVal.textContent = `${val.toFixed(1)}x`;
+      if (!videoTrack || !capabilities.zoom) return;
+
+      clearTimeout(zoomTimer);
+      zoomTimer = setTimeout(async () => {
+        try {
+          await videoTrack.applyConstraints({ advanced: [{ zoom: val }] });
+        } catch (_) {}
+      }, 80);
+    });
+
+    torchBtn.addEventListener('click', async () => {
+      if (!videoTrack || !capabilities.torch) return;
+      const nextState = !torchOn;
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ torch: nextState }] });
+        torchOn = nextState;
+        torchBtn.classList.toggle('on', torchOn);
+      } catch (_) {
+        torchOn = false;
+        torchBtn.classList.remove('on');
+      }
+    });
 
     function showToast(text) {
       shotToast.textContent = text;
@@ -487,7 +631,6 @@
     function takeBurstPhoto() {
       if (!video.videoWidth || !video.videoHeight) return;
 
-      // 視覺閃光回饋
       flashOverlay.classList.add('active');
       setTimeout(() => flashOverlay.classList.remove('active'), 100);
 
