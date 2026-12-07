@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WODCam - OCR 文字辨識測試</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    header {
+      background-color: var(--panel);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      gap: 8px;
+    }
+
+    header h1 {
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #334155;
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .container {
+      flex: 1;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .meta-input,
+    .lang-select,
+    .ocr-textarea {
+      width: 100%;
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    .row-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .preview-box {
+      background: #000;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      min-height: 190px;
+      max-height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      display: none;
+    }
+
+    .preview-box img.has-img {
+      display: block;
+    }
+
+    .placeholder-txt {
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .placeholder-txt.hidden {
+      display: none;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-cam {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+    }
+
+    .btn-run {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .btn-copy {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+    }
+
+    .btn-send {
+      background: var(--success);
+      color: #052e16;
+      width: 100%;
+      padding: 12px;
+      font-size: 0.9rem;
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .ocr-textarea {
+      min-height: 120px;
+      resize: vertical;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    .status-line {
+      font-size: 0.78rem;
+      color: var(--accent);
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🔤 OCR 文字辨識測試</h1>
+    <span class="badge" id="progBadge">待命</span>
+  </header>
+
+  <div class="container">
+    <input
+      type="text"
+      id="refInput"
+      class="meta-input"
+      placeholder="選填：輸入單號／櫃號／儲位（回傳 SP 用）"
+    />
+
+    <div class="row-controls">
+      <label for="langSelect" style="font-size: 0.8rem; color: var(--muted); white-space: nowrap;">辨識語系：</label>
+      <select id="langSelect" class="lang-select">
+        <option value="eng+chi_tra" selected>英文 + 繁體中文（eng+chi_tra）</option>
+        <option value="eng">純英文／數字／單號（eng）</option>
+        <option value="chi_tra">純繁體中文（chi_tra）</option>
+      </select>
+    </div>
+
+    <div class="preview-box" id="previewBox">
+      <div class="placeholder-txt" id="placeholderTxt">
+        按下方「拍照／選圖」載入單據、箱號或標籤照片
+      </div>
+      <img id="previewImg" alt="OCR 待辨識圖片" />
+    </div>
+
+    <div class="action-grid">
+      <button class="btn-cam" id="pickCamBtn">📸 拍照／選圖</button>
+      <button class="btn-run" id="runOcrBtn" disabled>🔍 開始 OCR 辨識</button>
+    </div>
+
+    <div class="status-line" id="statusLine">請先選擇或拍攝一張圖片</div>
+
+    <div class="result-header">
+      <span>辨識結果（可手動修正後送出）</span>
+      <button class="btn-copy" id="copyBtn">複製文字</button>
+    </div>
+
+    <textarea
+      id="ocrText"
+      class="ocr-textarea"
+      placeholder="辨識出來的文字會顯示在這裡..."
+    ></textarea>
+
+    <button class="btn-send" id="sendSpBtn">送出回傳 SP（模擬）</button>
+  </div>
+
+  <input
+    type="file"
+    id="fileInput"
+    accept="image/*"
+    capture="environment"
+    style="display: none;"
+  />
+
+  <script>
+    const refInput = document.getElementById('refInput');
+    const langSelect = document.getElementById('langSelect');
+    const pickCamBtn = document.getElementById('pickCamBtn');
+    const fileInput = document.getElementById('fileInput');
+    const previewImg = document.getElementById('previewImg');
+    const placeholderTxt = document.getElementById('placeholderTxt');
+    const runOcrBtn = document.getElementById('runOcrBtn');
+    const progBadge = document.getElementById('progBadge');
+    const statusLine = document.getElementById('statusLine');
+    const ocrText = document.getElementById('ocrText');
+    const copyBtn = document.getElementById('copyBtn');
+    const sendSpBtn = document.getElementById('sendSpBtn');
+
+    let currentImageDataUrl = '';
+    let isRunning = false;
+
+    pickCamBtn.addEventListener('click', () => {
+      if (!isRunning) fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        currentImageDataUrl = ev.target.result;
+        previewImg.src = currentImageDataUrl;
+        previewImg.classList.add('has-img');
+        placeholderTxt.classList.add('hidden');
+        runOcrBtn.disabled = false;
+        statusLine.textContent = '圖片已載入，按「開始 OCR 辨識」';
+      };
+      reader.readAsDataURL(file);
+      fileInput.value = '';
+    });
+
+    runOcrBtn.addEventListener('click', async () => {
+      if (!currentImageDataUrl || isRunning) return;
+      if (typeof Tesseract === 'undefined') {
+        statusLine.textContent = 'Tesseract.js 尚未載入完成，請檢查網路或重新整理';
+        return;
+      }
+
+      isRunning = true;
+      runOcrBtn.disabled = true;
+      pickCamBtn.disabled = true;
+      const lang = langSelect.value;
+      statusLine.textContent = `初始化辨識引擎（${lang}）...`;
+
+      try {
+        const result = await Tesseract.recognize(currentImageDataUrl, lang, {
+          logger: (m) => {
+            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+              const pct = Math.round(m.progress * 100);
+              progBadge.textContent = `${pct}%`;
+              statusLine.textContent = `辨識文字中... ${pct}%`;
+            } else if (m.status) {
+              statusLine.textContent = `引擎狀態：${m.status}`;
+            }
+          }
+        });
+
+        const cleanText = (result && result.data && result.data.text ? result.data.text : '').trim();
+        ocrText.value = cleanText;
+        progBadge.textContent = '完成';
+        statusLine.textContent = cleanText ? '辨識完成，可檢查並修正文字' : '未辨識出明顯文字，建議靠近拍或切純英文／中文再試';
+      } catch (err) {
+        progBadge.textContent = '失敗';
+        statusLine.textContent = `OCR 辨識發生錯誤：${err.message || err.name || '未知錯誤'}`;
+      } finally {
+        isRunning = false;
+        runOcrBtn.disabled = false;
+        pickCamBtn.disabled = false;
+      }
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const txt = ocrText.value || '';
+      if (!txt.trim()) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        statusLine.textContent = '已複製辨識文字';
+      } catch (_) {
+        statusLine.textContent = '請手動選取文字複製';
+      }
+    });
+
+    // 未來回傳 SharePoint 的資料結構掛載點（目前僅本機模擬輸出與複製）
+    async function sendOcrToSharePoint(payload) {
+      console.log('OCR SP Payload:', payload);
+      return { ok: true };
+    }
+
+    sendSpBtn.addEventListener('click', async () => {
+      const textVal = (ocrText.value || '').trim();
+      const refVal = (refInput.value || '').trim();
+      if (!textVal && !refVal) {
+        statusLine.textContent = '目前沒有辨識文字或單號可送出';
+        return;
+      }
+
+      const payload = {
+        refNo: refVal,
+        lang: langSelect.value,
+        ocrText: textVal,
+        submittedAt: new Date().toISOString()
+      };
+
+      await sendOcrToSharePoint(payload);
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+        statusLine.textContent = '已模擬回傳 SP 資料並複製 JSON';
+      } catch (_) {
+        statusLine.textContent = '已模擬回傳 SP 資料（見 Console）';
+      }
+    });
+  </script>
+</body>
+</html>
