@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WODCam - 條碼／QR Code 掃描測試</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    header {
+      background-color: var(--panel);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      gap: 8px;
+    }
+
+    header h1 {
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #334155;
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .meta-bar {
+      background: #131c31;
+      padding: 8px 12px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .meta-input {
+      flex: 1;
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      outline: none;
+    }
+
+    .meta-input::placeholder {
+      color: #64748b;
+    }
+
+    .viewport {
+      position: relative;
+      flex: 1;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .aim-box {
+      position: absolute;
+      width: 78%;
+      max-width: 320px;
+      height: 136px;
+      border: 2px solid var(--accent);
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38);
+      pointer-events: none;
+    }
+
+    .status-pill {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #475569;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .list-panel {
+      background: var(--panel);
+      border-top: 1px solid #334155;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 165px;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .mini-btn {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .scan-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+    }
+
+    .scan-row {
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .scan-val {
+      color: var(--success);
+      font-weight: 700;
+      word-break: break-all;
+    }
+
+    .scan-sub {
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .footer-bar {
+      background: var(--panel);
+      padding: 10px 12px 22px;
+      border-top: 1px solid #334155;
+      display: flex;
+      gap: 8px;
+    }
+
+    .footer-bar button {
+      flex: 1;
+      padding: 11px 8px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-start {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .btn-stop {
+      background: var(--warn);
+      color: #0f172a;
+    }
+
+    .btn-send {
+      background: var(--success);
+      color: #052e16;
+    }
+
+    .btn-send:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🔍 條碼／QR 掃描測試</h1>
+    <span class="badge" id="apiBadge">偵測中</span>
+  </header>
+
+  <!-- 選填：單號或儲位／理貨標記，方便未來回傳 SP 對齊 -->
+  <div class="meta-bar">
+    <input
+      type="text"
+      id="refInput"
+      class="meta-input"
+      placeholder="選填：輸入單號／櫃號／儲位（回傳 SP 用）"
+    />
+  </div>
+
+  <div class="viewport">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="aim-box"></div>
+    <div class="status-pill" id="statusPill">按「啟動掃碼」開始</div>
+  </div>
+
+  <div class="list-panel">
+    <div class="list-header">
+      <span id="listCountText">已掃描 0 筆（自動防重複連掃）</span>
+      <button class="mini-btn" id="clearListBtn">清空</button>
+    </div>
+    <div class="scan-list" id="scanList">
+      <div class="scan-sub">掃到的條碼或 QR Code 會列在這裡</div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <button class="btn-start" id="toggleScanBtn">啟動掃碼</button>
+    <button class="btn-send" id="sendSpBtn" disabled>送出回傳 SP</button>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const apiBadge = document.getElementById('apiBadge');
+    const refInput = document.getElementById('refInput');
+    const statusPill = document.getElementById('statusPill');
+    const listCountText = document.getElementById('listCountText');
+    const clearListBtn = document.getElementById('clearListBtn');
+    const scanList = document.getElementById('scanList');
+    const toggleScanBtn = document.getElementById('toggleScanBtn');
+    const sendSpBtn = document.getElementById('sendSpBtn');
+
+    let stream = null;
+    let scanning = false;
+    let timer = null;
+    let detector = null;
+    let items = []; // { code, format, refNo, scannedAt }
+    let lastCode = '';
+    let lastCodeTime = 0;
+
+    const nativeSupported = ('BarcodeDetector' in window);
+    apiBadge.textContent = nativeSupported ? '原生掃碼可用' : '不支援原生掃碼';
+
+    function stopScanner() {
+      scanning = false;
+      clearInterval(timer);
+      timer = null;
+      if (stream) {
+        stream.getTracks().forEach(t => {
+          try { t.stop(); } catch (_) {}
+        });
+        stream = null;
+      }
+      try {
+        video.pause();
+        video.srcObject = null;
+      } catch (_) {}
+      toggleScanBtn.textContent = '啟動掃碼';
+      toggleScanBtn.className = 'btn-start';
+      statusPill.textContent = '已停止掃碼';
+    }
+
+    function renderItems() {
+      listCountText.textContent = `已掃描 ${items.length} 筆（1.5 秒內重複碼自動略過）`;
+      sendSpBtn.disabled = items.length === 0;
+
+      if (items.length === 0) {
+        scanList.innerHTML = '<div class="scan-sub">掃到的條碼或 QR Code 會列在這裡</div>';
+        return;
+      }
+
+      scanList.innerHTML = '';
+      items.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 'scan-row';
+        row.innerHTML = `
+          <div>
+            <div class="scan-val">${it.code}</div>
+            <div class="scan-sub">${it.format} · ${it.scannedAt}${it.refNo ? ' · ' + it.refNo : ''}</div>
+          </div>
+          <button class="del-btn" data-idx="${idx}">移除</button>
+        `;
+        row.querySelector('.del-btn').addEventListener('click', () => {
+          items.splice(idx, 1);
+          renderItems();
+        });
+        scanList.appendChild(row);
+      });
+    }
+
+    function pushScanCode(rawValue, format) {
+      const code = (rawValue || '').trim();
+      if (!code) return;
+
+      const now = Date.now();
+      // 防止同一張條碼在 1.5 秒內被連續重複塞入多次
+      if (code === lastCode && (now - lastCodeTime) < 1500) return;
+      lastCode = code;
+      lastCodeTime = now;
+
+      const timeStr = new Date(now).toLocaleTimeString('zh-TW', { hour12: false });
+      items.unshift({
+        code,
+        format: format || 'unknown',
+        refNo: (refInput.value || '').trim(),
+        scannedAt: timeStr
+      });
+      renderItems();
+      statusPill.textContent = `已辨識：${code}`;
+    }
+
+    async function startScanner() {
+      if (!nativeSupported) {
+        statusPill.textContent = '此瀏覽器不支援原生 BarcodeDetector';
+        return;
+      }
+
+      try {
+        if (!detector) {
+          try {
+            detector = new BarcodeDetector({
+              formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'data_matrix']
+            });
+          } catch (_) {
+            detector = new BarcodeDetector();
+          }
+        }
+
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        scanning = true;
+        toggleScanBtn.textContent = '停止掃碼';
+        toggleScanBtn.className = 'btn-stop';
+        statusPill.textContent = '掃描中，請對準條碼或 QR Code';
+
+        timer = setInterval(async () => {
+          if (!scanning || !video.videoWidth || !video.videoHeight) return;
+          try {
+            const results = await detector.detect(video);
+            if (results && results.length > 0) {
+              const first = results[0];
+              pushScanCode(first.rawValue, first.format);
+            }
+          } catch (_) {}
+        }, 250);
+      } catch (err) {
+        stopScanner();
+        statusPill.textContent = `開啟相機失敗（${err.name || 'Error'}）`;
+      }
+    }
+
+    // 未來回傳 SharePoint 的統一資料結構掛載點（目前僅本機模擬輸出與複製）
+    async function sendToSharePoint(payload) {
+      // TODO: 未來若走 PCF 元件，可改為通知 Power Apps 屬性；
+      // 若走外部橋接，可在此呼叫對應的端點。
+      console.log('SP Payload:', payload);
+      return { ok: true, count: payload.records.length };
+    }
+
+    sendSpBtn.addEventListener('click', async () => {
+      if (items.length === 0) return;
+
+      const payload = {
+        refNo: (refInput.value || '').trim(),
+        submittedAt: new Date().toISOString(),
+        records: items
+      };
+
+      const res = await sendToSharePoint(payload);
+      if (res.ok) {
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+          statusPill.textContent = `已模擬送出 ${items.length} 筆並複製 JSON`;
+        } catch (_) {
+          statusPill.textContent = `已模擬送出 ${items.length} 筆（見 Console）`;
+        }
+      }
+    });
+
+    clearListBtn.addEventListener('click', () => {
+      items = [];
+      lastCode = '';
+      renderItems();
+      statusPill.textContent = '已清空掃碼清單';
+    });
+
+    toggleScanBtn.addEventListener('click', () => {
+      if (scanning) {
+        stopScanner();
+      } else {
+        startScanner();
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && scanning) {
+        stopScanner();
+      }
+    });
+
+    renderItems();
+  </script>
+</body>
+</html>
