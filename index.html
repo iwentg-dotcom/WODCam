@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WODCam - Warehouse Camera Lab</title>
+  <title>WODCam - 連續拍攝測試</title>
   <style>
     :root {
       --bg: #0f172a;
       --panel: #1e293b;
       --accent: #38bdf8;
       --success: #22c55e;
-      --warn: #f59e0b;
       --danger: #ef4444;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -49,12 +48,12 @@
     }
 
     .badge {
-      font-size: 0.72rem;
-      padding: 3px 8px;
+      font-size: 0.75rem;
+      padding: 3px 9px;
       border-radius: 999px;
       background: #334155;
       color: var(--accent);
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .viewport {
@@ -73,212 +72,46 @@
       object-fit: cover;
     }
 
-    .focus-ring {
+    /* 快門閃爍回饋（不擋畫面、不中斷連拍） */
+    .flash-overlay {
       position: absolute;
-      width: 72px;
-      height: 72px;
-      border: 2px solid #facc15;
-      border-radius: 50%;
-      transform: translate(-50%, -50%) scale(1.3);
+      inset: 0;
+      background: #fff;
       opacity: 0;
       pointer-events: none;
-      transition: transform 0.25s ease-out, opacity 0.25s ease-out;
+      transition: opacity 0.12s ease-out;
     }
 
-    .focus-ring.active {
-      opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+    .flash-overlay.active {
+      opacity: 0.75;
+      transition: none;
     }
 
-    .hud-info {
+    .shot-toast {
       position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      pointer-events: none;
-    }
-
-    .hud-tag {
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      font-size: 0.72rem;
-      padding: 4px 8px;
-      border-radius: 6px;
-      color: #e2e8f0;
-    }
-
-    .hud-tag span.ok { color: var(--success); font-weight: bold; }
-    .hud-tag span.no { color: var(--danger); font-weight: bold; }
-
-    .controls {
-      background-color: var(--panel);
-      padding: 12px 16px 20px;
-      border-top: 1px solid #334155;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      z-index: 10;
-    }
-
-    .zoom-bar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .zoom-bar label {
-      font-size: 0.8rem;
-      color: var(--muted);
-      min-width: 48px;
-    }
-
-    input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent);
-    }
-
-    input[type="range"]:disabled {
-      opacity: 0.35;
-    }
-
-    .zoom-val {
-      font-size: 0.82rem;
-      font-weight: 700;
-      min-width: 44px;
-      text-align: right;
-      color: var(--accent);
-    }
-
-    .tool-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-
-    button.tool-btn {
-      background: #334155;
-      color: var(--text);
-      border: 1px solid #475569;
-      padding: 9px 6px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    button.tool-btn.on {
-      background: var(--warn);
-      color: #000;
-      border-color: var(--warn);
-    }
-
-    button:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-
-    .shutter-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-    }
-
-    .shutter-btn {
-      width: 68px;
-      height: 68px;
-      border-radius: 50%;
-      background: #fff;
-      border: 5px solid #94a3b8;
-      cursor: pointer;
-    }
-
-    .side-action {
-      background: #334155;
-      border: none;
-      color: var(--text);
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .preview-modal {
-      position: fixed;
-      inset: 0;
-      background: #000;
-      z-index: 50;
-      display: none;
-      flex-direction: column;
-    }
-
-    .preview-modal.open {
-      display: flex;
-    }
-
-    .preview-header {
-      padding: 12px 16px;
-      background: rgba(15, 23, 42, 0.9);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.85rem;
-    }
-
-    .preview-body {
-      flex: 1;
-      overflow: auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .preview-body img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }
-
-    .preview-body img.zoomed {
-      max-width: none;
-      max-height: none;
-      width: 200%;
-    }
-
-    .preview-footer {
-      padding: 14px 16px 24px;
-      background: var(--panel);
-      display: flex;
-      gap: 10px;
-    }
-
-    .preview-footer button {
-      flex: 1;
-      padding: 12px;
-      border-radius: 10px;
-      border: none;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn-retake {
-      background: #475569;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--success);
       color: #fff;
+      font-size: 0.78rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      white-space: nowrap;
     }
 
-    .btn-zoom-toggle {
-      background: var(--accent);
-      color: #0f172a;
+    .shot-toast.show {
+      opacity: 1;
     }
 
     .overlay-msg {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.94);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -297,9 +130,189 @@
       background: var(--accent);
       color: #0f172a;
       border: none;
-      padding: 12px 20px;
+      padding: 12px 22px;
       border-radius: 10px;
       font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-btn {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 連拍縮圖列 */
+    .strip-section {
+      background: #0b1120;
+      border-top: 1px solid #334155;
+      padding: 8px 12px;
+    }
+
+    .strip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .strip-list {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      min-height: 62px;
+      align-items: center;
+    }
+
+    .strip-empty {
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+
+    .thumb-item {
+      position: relative;
+      flex: 0 0 auto;
+      width: 58px;
+      height: 58px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #475569;
+      cursor: pointer;
+    }
+
+    .thumb-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-num {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.65rem;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    /* 底部操作區 */
+    .controls {
+      background-color: var(--panel);
+      padding: 12px 16px 22px;
+      border-top: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .ctrl-btn {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .shutter-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: #fff;
+      border: 5px solid #94a3b8;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0f172a;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+
+    .shutter-btn:active {
+      transform: scale(0.92);
+      background: #e2e8f0;
+    }
+
+    /* 單張檢視 Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-top {
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.92);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+    }
+
+    .modal-img-wrap {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-img-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .modal-img-wrap img.zoomed {
+      max-width: none;
+      max-height: none;
+      width: 200%;
+    }
+
+    .modal-bottom {
+      padding: 14px 16px 24px;
+      background: var(--panel);
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-bottom button {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -308,351 +321,258 @@
 <body>
 
   <header>
-    <h1>📦 WODCam Lab</h1>
-    <span class="badge" id="resBadge">待機中</span>
+    <h1>📦 WODCam 連拍模式</h1>
+    <span class="badge" id="countBadge">已拍 0 張</span>
   </header>
 
-  <div class="viewport" id="viewport">
+  <div class="viewport">
     <video id="video" autoplay playsinline muted></video>
-    <div class="focus-ring" id="focusRing"></div>
-
-    <div class="hud-info">
-      <div class="hud-tag">變焦: <span id="capZoom" class="no">未偵測</span></div>
-      <div class="hud-tag">對焦: <span id="capFocus" class="no">未偵測</span></div>
-      <div class="hud-tag">閃光燈: <span id="capTorch" class="no">未偵測</span></div>
-    </div>
+    <div class="flash-overlay" id="flashOverlay"></div>
+    <div class="shot-toast" id="shotToast">已加入第 1 張</div>
 
     <div class="overlay-msg" id="overlayMsg">
       <div style="font-size: 2rem;">📸</div>
-      <h2 style="font-size: 1.1rem;">Warehouse Camera Lab</h2>
+      <h2 style="font-size: 1.05rem;">連續拍攝測試</h2>
       <p id="overlayText" style="font-size: 0.85rem; color: var(--muted); line-height: 1.5;">
-        先點「啟動相機」測試網頁鏡頭；若 iPhone 網頁相機仍受限，可直接點「原生相機備援」。
+        按下方「啟動相機」後，可直接連續按快門拍照，不會每次跳出預覽中斷。
       </p>
       <button class="primary-btn" id="startBtn">啟動相機</button>
-      <button class="side-action" id="nativeFallbackStartBtn">改用 📱 原生相機備援</button>
+      <button class="secondary-btn" id="nativeFallbackBtn">📱 改用原生相機（單張）</button>
     </div>
   </div>
 
+  <!-- 連拍縮圖列 -->
+  <div class="strip-section">
+    <div class="strip-header">
+      <span>連拍暫存列（點縮圖放大／刪除）</span>
+      <button class="clear-btn" id="clearAllBtn">全部清除</button>
+    </div>
+    <div class="strip-list" id="stripList">
+      <span class="strip-empty">尚未拍攝照片</span>
+    </div>
+  </div>
+
+  <!-- 底部控制列 -->
   <div class="controls">
-    <div class="zoom-bar">
-      <label for="zoomSlider">🔍 變焦</label>
-      <input type="range" id="zoomSlider" min="1" max="1" step="0.1" value="1" disabled />
-      <span class="zoom-val" id="zoomVal">1.0x</span>
-    </div>
-
-    <div class="tool-row">
-      <button class="tool-btn" id="torchBtn" disabled>💡 閃光燈</button>
-      <button class="tool-btn" id="switchCamBtn">🔄 切換鏡頭</button>
-      <button class="tool-btn" id="nativeCamBtn">📱 原生相機</button>
-    </div>
-
-    <div class="shutter-row">
-      <span style="font-size: 0.75rem; color: var(--muted); width: 80px; text-align: center;">👆 點螢幕對焦</span>
-      <button class="shutter-btn" id="shutterBtn" aria-label="拍照"></button>
-      <span style="font-size: 0.75rem; color: var(--muted); width: 80px; text-align: center;">滑桿調變焦</span>
-    </div>
+    <button class="ctrl-btn" id="switchBtn">🔄 切鏡頭</button>
+    <button class="shutter-btn" id="shutterBtn">連拍</button>
+    <button class="ctrl-btn" id="nativeBtn">📱 原生</button>
   </div>
 
   <input type="file" id="nativeInput" accept="image/*" capture="environment" style="display: none;" />
   <canvas id="canvas" style="display: none;"></canvas>
 
-  <div class="preview-modal" id="previewModal">
-    <div class="preview-header">
-      <span id="photoMeta" style="color: var(--accent); font-weight: 700;">解析度: -- x --</span>
-      <span id="photoModeTag" class="badge">拍照預覽</span>
+  <!-- 單張檢視 Modal -->
+  <div class="modal" id="modal">
+    <div class="modal-top">
+      <span id="modalTitle" style="color: var(--accent); font-weight: 700;">第 1 張</span>
+      <span id="modalRes" style="color: var(--muted); font-size: 0.78rem;">-- x --</span>
     </div>
-    <div class="preview-body">
-      <img id="previewImg" alt="拍攝預覽" />
+    <div class="modal-img-wrap">
+      <img id="modalImg" alt="檢視照片" />
     </div>
-    <div class="preview-footer">
-      <button class="btn-retake" id="retakeBtn">🔄 重拍</button>
-      <button class="btn-zoom-toggle" id="toggleZoomPreviewBtn">🔍 100% 檢視</button>
+    <div class="modal-bottom">
+      <button style="background: #475569; color: #fff;" id="closeModalBtn">返回連拍</button>
+      <button style="background: var(--accent); color: #0f172a;" id="zoomModalBtn">🔍 放大</button>
+      <button style="background: var(--danger); color: #fff;" id="deletePhotoBtn">🗑️ 刪除</button>
     </div>
   </div>
 
   <script>
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
-    const viewport = document.getElementById('viewport');
-    const focusRing = document.getElementById('focusRing');
-
+    const flashOverlay = document.getElementById('flashOverlay');
+    const shotToast = document.getElementById('shotToast');
     const overlayMsg = document.getElementById('overlayMsg');
     const overlayText = document.getElementById('overlayText');
     const startBtn = document.getElementById('startBtn');
-    const nativeFallbackStartBtn = document.getElementById('nativeFallbackStartBtn');
-
-    const resBadge = document.getElementById('resBadge');
-    const capZoom = document.getElementById('capZoom');
-    const capFocus = document.getElementById('capFocus');
-    const capTorch = document.getElementById('capTorch');
-
-    const zoomSlider = document.getElementById('zoomSlider');
-    const zoomVal = document.getElementById('zoomVal');
-    const torchBtn = document.getElementById('torchBtn');
-    const switchCamBtn = document.getElementById('switchCamBtn');
-    const nativeCamBtn = document.getElementById('nativeCamBtn');
-    const shutterBtn = document.getElementById('shutterBtn');
+    const nativeFallbackBtn = document.getElementById('nativeFallbackBtn');
+    const nativeBtn = document.getElementById('nativeBtn');
     const nativeInput = document.getElementById('nativeInput');
+    const switchBtn = document.getElementById('switchBtn');
+    const shutterBtn = document.getElementById('shutterBtn');
 
-    const previewModal = document.getElementById('previewModal');
-    const previewImg = document.getElementById('previewImg');
-    const photoMeta = document.getElementById('photoMeta');
-    const photoModeTag = document.getElementById('photoModeTag');
-    const retakeBtn = document.getElementById('retakeBtn');
-    const toggleZoomPreviewBtn = document.getElementById('toggleZoomPreviewBtn');
+    const countBadge = document.getElementById('countBadge');
+    const stripList = document.getElementById('stripList');
+    const clearAllBtn = document.getElementById('clearAllBtn');
 
-    let currentStream = null;
-    let videoTrack = null;
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalRes = document.getElementById('modalRes');
+    const modalImg = document.getElementById('modalImg');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const zoomModalBtn = document.getElementById('zoomModalBtn');
+    const deletePhotoBtn = document.getElementById('deletePhotoBtn');
+
+    let stream = null;
     let facingMode = 'environment';
-    let torchOn = false;
-    let capabilities = {};
-    let isBusy = false;
-    let zoomTimer = null;
+    let photos = []; // { src, width, height }
+    let viewingIndex = -1;
+    let isSwitching = false;
+    let toastTimer = null;
 
-    function stopStreamSafe() {
-      try {
-        if (currentStream) {
-          currentStream.getTracks().forEach(track => {
-            try { track.stop(); } catch (_) {}
-          });
-        }
-      } catch (_) {}
-      currentStream = null;
-      videoTrack = null;
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(t => {
+          try { t.stop(); } catch (_) {}
+        });
+        stream = null;
+      }
       try {
         video.pause();
-        video.removeAttribute('src');
         video.srcObject = null;
       } catch (_) {}
-      torchOn = false;
-      torchBtn.classList.remove('on');
     }
 
-    async function initCamera() {
-      if (isBusy) return;
-      isBusy = true;
-      switchCamBtn.disabled = true;
-
-      stopStreamSafe();
+    async function startCamera() {
+      if (isSwitching) return;
+      isSwitching = true;
+      stopCamera();
       await new Promise(r => setTimeout(r, 250));
-
       overlayMsg.classList.add('hidden');
-      resBadge.textContent = '啟動中...';
 
-      const constraintsList = [
-        {
-          audio: false,
-          video: {
-            facingMode: { ideal: facingMode },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
-          }
-        },
-        {
-          audio: false,
-          video: {
-            facingMode: facingMode
-          }
-        },
-        {
-          audio: false,
-          video: true
-        }
+      const options = [
+        { audio: false, video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+        { audio: false, video: { facingMode: facingMode } },
+        { audio: false, video: true }
       ];
 
-      let opened = false;
-      let lastError = null;
-
-      for (const constraints of constraintsList) {
+      let ok = false;
+      let lastErr = null;
+      for (const opt of options) {
         try {
-          currentStream = await navigator.mediaDevices.getUserMedia(constraints);
-          video.srcObject = currentStream;
-          videoTrack = currentStream.getVideoTracks()[0];
+          stream = await navigator.mediaDevices.getUserMedia(opt);
+          video.srcObject = stream;
           await video.play();
-          opened = true;
+          ok = true;
           break;
         } catch (err) {
-          lastError = err;
-          stopStreamSafe();
+          lastErr = err;
+          stopCamera();
           await new Promise(r => setTimeout(r, 150));
         }
       }
 
-      if (opened && videoTrack) {
-        inspectHardwareCapabilities();
-      } else {
+      if (!ok) {
         overlayMsg.classList.remove('hidden');
-        overlayText.textContent = `網頁相機無法啟動（${lastError ? lastError.name : 'Unknown'}）。建議改用「原生相機備援」。`;
-        resBadge.textContent = '已停用';
+        overlayText.textContent = `網頁連拍鏡頭無法開啟（${lastErr ? lastErr.name : '錯誤'}）。可改用「原生相機（單張）」。`;
       }
-
-      isBusy = false;
-      switchCamBtn.disabled = false;
+      isSwitching = false;
     }
 
-    function inspectHardwareCapabilities() {
-      if (!videoTrack) return;
-
-      const settings = typeof videoTrack.getSettings === 'function' ? videoTrack.getSettings() : {};
-      capabilities = typeof videoTrack.getCapabilities === 'function' ? videoTrack.getCapabilities() : {};
-
-      const w = settings.width || video.videoWidth || 0;
-      const h = settings.height || video.videoHeight || 0;
-      resBadge.textContent = w && h ? `${w}×${h}` : '已連線';
-
-      if (capabilities.zoom && typeof capabilities.zoom.min === 'number' && typeof capabilities.zoom.max === 'number') {
-        zoomSlider.min = capabilities.zoom.min;
-        zoomSlider.max = capabilities.zoom.max;
-        zoomSlider.step = capabilities.zoom.step || 0.1;
-        const curZ = settings.zoom || capabilities.zoom.min;
-        zoomSlider.value = curZ;
-        zoomSlider.disabled = false;
-        zoomVal.textContent = `${Number(curZ).toFixed(1)}x`;
-        capZoom.textContent = `支援 (${capabilities.zoom.min}~${capabilities.zoom.max}x)`;
-        capZoom.className = 'ok';
-      } else {
-        zoomSlider.disabled = true;
-        zoomSlider.value = 1;
-        zoomVal.textContent = 'N/A';
-        capZoom.textContent = '不支援';
-        capZoom.className = 'no';
-      }
-
-      const focusModes = capabilities.focusMode || [];
-      if (focusModes.length > 0 || ('pointsOfInterest' in capabilities)) {
-        capFocus.textContent = '支援';
-        capFocus.className = 'ok';
-      } else {
-        capFocus.textContent = '自動';
-        capFocus.className = 'no';
-      }
-
-      if (capabilities.torch) {
-        torchBtn.disabled = false;
-        capTorch.textContent = '支援';
-        capTorch.className = 'ok';
-      } else {
-        torchBtn.disabled = true;
-        capTorch.textContent = '不支援';
-        capTorch.className = 'no';
-      }
+    function showToast(text) {
+      shotToast.textContent = text;
+      shotToast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => shotToast.classList.remove('show'), 900);
     }
 
-    zoomSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      zoomVal.textContent = `${val.toFixed(1)}x`;
-      if (!videoTrack || !capabilities.zoom) return;
-
-      clearTimeout(zoomTimer);
-      zoomTimer = setTimeout(async () => {
-        try {
-          await videoTrack.applyConstraints({ advanced: [{ zoom: val }] });
-        } catch (_) {}
-      }, 80);
-    });
-
-    viewport.addEventListener('click', async (e) => {
-      if (!videoTrack || e.target.closest('button, input')) return;
-
-      const rect = viewport.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      focusRing.style.left = `${x}px`;
-      focusRing.style.top = `${y}px`;
-      focusRing.classList.remove('active');
-      void focusRing.offsetWidth;
-      focusRing.classList.add('active');
-      setTimeout(() => focusRing.classList.remove('active'), 800);
-
-      try {
-        const adv = [];
-        if ('pointsOfInterest' in capabilities) {
-          adv.push({ pointsOfInterest: [{ x: x / rect.width, y: y / rect.height }] });
-        }
-        if (Array.isArray(capabilities.focusMode) && capabilities.focusMode.includes('continuous')) {
-          adv.push({ focusMode: 'continuous' });
-        }
-        if (adv.length > 0) {
-          await videoTrack.applyConstraints({ advanced: adv });
-        }
-      } catch (_) {}
-    });
-
-    torchBtn.addEventListener('click', async () => {
-      if (!videoTrack || !capabilities.torch) return;
-      const nextState = !torchOn;
-      try {
-        await videoTrack.applyConstraints({ advanced: [{ torch: nextState }] });
-        torchOn = nextState;
-        torchBtn.classList.toggle('on', torchOn);
-      } catch (_) {
-        torchOn = false;
-        torchBtn.classList.remove('on');
+    function renderStrip() {
+      countBadge.textContent = `已拍 ${photos.length} 張`;
+      if (photos.length === 0) {
+        stripList.innerHTML = '<span class="strip-empty">尚未拍攝照片</span>';
+        return;
       }
-    });
+      stripList.innerHTML = '';
+      photos.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'thumb-item';
+        div.innerHTML = `<img src="${p.src}" alt="第${idx + 1}張" /><span class="thumb-num">${idx + 1}</span>`;
+        div.addEventListener('click', () => openModal(idx));
+        stripList.appendChild(div);
+      });
+      stripList.scrollLeft = stripList.scrollWidth;
+    }
 
-    switchCamBtn.addEventListener('click', () => {
-      facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      initCamera();
-    });
-
-    shutterBtn.addEventListener('click', () => {
+    function takeBurstPhoto() {
       if (!video.videoWidth || !video.videoHeight) return;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+
+      // 視覺閃光回饋
+      flashOverlay.classList.add('active');
+      setTimeout(() => flashOverlay.classList.remove('active'), 100);
+
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      canvas.width = w;
+      canvas.height = h;
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-      showPreview(dataUrl, '網頁串流擷取');
+      ctx.drawImage(video, 0, 0, w, h);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      photos.push({ src: dataUrl, width: w, height: h });
+      renderStrip();
+      showToast(`已加入第 ${photos.length} 張`);
+    }
+
+    function openModal(idx) {
+      const item = photos[idx];
+      if (!item) return;
+      viewingIndex = idx;
+      modalImg.classList.remove('zoomed');
+      zoomModalBtn.textContent = '🔍 放大';
+      modalTitle.textContent = `第 ${idx + 1} / ${photos.length} 張`;
+      modalRes.textContent = `${item.width} × ${item.height}`;
+      modalImg.src = item.src;
+      modal.classList.add('open');
+    }
+
+    shutterBtn.addEventListener('click', takeBurstPhoto);
+
+    switchBtn.addEventListener('click', () => {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      startCamera();
     });
 
-    nativeCamBtn.addEventListener('click', () => nativeInput.click());
-    nativeFallbackStartBtn.addEventListener('click', () => nativeInput.click());
+    startBtn.addEventListener('click', startCamera);
+
+    nativeBtn.addEventListener('click', () => nativeInput.click());
+    nativeFallbackBtn.addEventListener('click', () => nativeInput.click());
 
     nativeInput.addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
-        showPreview(ev.target.result, '📱 原生相機');
+        const img = new Image();
+        img.onload = () => {
+          photos.push({ src: ev.target.result, width: img.naturalWidth, height: img.naturalHeight });
+          renderStrip();
+          showToast(`已加入第 ${photos.length} 張（原生）`);
+        };
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
       nativeInput.value = '';
     });
 
-    function showPreview(src, modeText) {
-      previewImg.classList.remove('zoomed');
-      toggleZoomPreviewBtn.textContent = '🔍 100% 檢視';
-      photoModeTag.textContent = modeText;
-      previewImg.onload = () => {
-        const w = previewImg.naturalWidth;
-        const h = previewImg.naturalHeight;
-        const mp = ((w * h) / 1000000).toFixed(1);
-        photoMeta.textContent = `${w} × ${h} (${mp} MP)`;
-      };
-      previewImg.src = src;
-      previewModal.classList.add('open');
-    }
-
-    toggleZoomPreviewBtn.addEventListener('click', () => {
-      const zoomed = previewImg.classList.toggle('zoomed');
-      toggleZoomPreviewBtn.textContent = zoomed ? '縮小全覽' : '🔍 100% 檢視';
+    clearAllBtn.addEventListener('click', () => {
+      photos = [];
+      renderStrip();
     });
 
-    retakeBtn.addEventListener('click', () => {
-      previewModal.classList.remove('open');
-      previewImg.src = '';
+    closeModalBtn.addEventListener('click', () => {
+      modal.classList.remove('open');
+      viewingIndex = -1;
     });
 
-    startBtn.addEventListener('click', initCamera);
+    zoomModalBtn.addEventListener('click', () => {
+      const isZoomed = modalImg.classList.toggle('zoomed');
+      zoomModalBtn.textContent = isZoomed ? '縮小' : '🔍 放大';
+    });
 
-    // 頁面切到背景時主動放開鏡頭，避免 iOS 回到前景時崩潰
+    deletePhotoBtn.addEventListener('click', () => {
+      if (viewingIndex >= 0 && viewingIndex < photos.length) {
+        photos.splice(viewingIndex, 1);
+        renderStrip();
+      }
+      modal.classList.remove('open');
+      viewingIndex = -1;
+    });
+
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        stopStreamSafe();
+        stopCamera();
         overlayMsg.classList.remove('hidden');
-        resBadge.textContent = '已暫停';
       }
     });
   </script>
