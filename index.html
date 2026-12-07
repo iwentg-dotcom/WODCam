@@ -653,12 +653,66 @@
         torchBtn.classList.remove('on');
       }
     });
+    // 切換前後鏡頭（含串流釋放與 deviceId 備援）
+let videoDevices = [];
+let currentDeviceIndex = -1;
 
-    // 切換前後鏡頭
-    switchCamBtn.addEventListener('click', () => {
-      facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      initCamera();
-    });
+async function refreshVideoDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  videoDevices = devices.filter(d => d.kind === 'videoinput');
+  return videoDevices;
+}
+
+async function initCameraByDeviceId(deviceId) {
+  stopStream();
+  video.srcObject = null;
+  await new Promise(r => setTimeout(r, 150));
+
+  overlayMsg.classList.add('hidden');
+  resBadge.textContent = '切換鏡頭中...';
+
+  const constraints = {
+    audio: false,
+    video: deviceId
+      ? { deviceId: { exact: deviceId }, width: { ideal: 4096 }, height: { ideal: 2160 } }
+      : { facingMode: { ideal: facingMode }, width: { ideal: 4096 }, height: { ideal: 2160 } }
+  };
+
+  currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+  video.srcObject = currentStream;
+  videoTrack = currentStream.getVideoTracks()[0];
+
+  const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
+  if (settings.deviceId) {
+    const idx = videoDevices.findIndex(d => d.deviceId === settings.deviceId);
+    if (idx !== -1) currentDeviceIndex = idx;
+  }
+
+  video.onloadedmetadata = () => {
+    video.play();
+    inspectHardwareCapabilities();
+  };
+}
+
+switchCamBtn.addEventListener('click', async () => {
+  const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
+  try {
+    facingMode = nextFacing;
+    await initCamera();
+  } catch (err) {
+    // 若 facingMode 切換失敗，改用列舉出的下一顆實體鏡頭 deviceId
+    const cams = await refreshVideoDevices();
+    if (cams.length > 1) {
+      currentDeviceIndex = (currentDeviceIndex + 1) % cams.length;
+      await initCameraByDeviceId(cams[currentDeviceIndex].deviceId);
+    } else {
+      facingMode = nextFacing === 'environment' ? 'user' : 'environment';
+      overlayMsg.classList.remove('hidden');
+      overlayText.textContent = `切換鏡頭失敗（${err.name || err.message}），此裝置可能只有單一鏡頭或瀏覽器限制切換。`;
+    }
+  }
+});
 
     // WebRTC 快門拍照 (優先嘗試 ImageCapture 拿原始最高畫質，不支援則退回 Canvas 擷取)
     shutterBtn.addEventListener('click', async () => {
