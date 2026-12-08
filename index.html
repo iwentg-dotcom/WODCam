@@ -33,6 +33,8 @@
       display: flex;
       flex-direction: column;
       height: 100dvh;
+      width: 100%;
+      max-width: 100vw;
       overflow: hidden;
     }
     .ios-tip {
@@ -97,8 +99,9 @@
       flex-direction: column;
       gap: 7px;
       z-index: 10;
+      width: 100%;
     }
-    .row { display: flex; gap: 6px; align-items: center; }
+    .row { display: flex; gap: 6px; align-items: center; width: 100%; }
     select, input[type="text"] {
       background: #0b1120;
       color: var(--text);
@@ -107,8 +110,9 @@
       padding: 7px 10px;
       font-size: 0.84rem;
       outline: none;
+      min-width: 0;
     }
-    .order-select { flex: 1; font-weight: 700; }
+    .order-select { flex: 1; font-weight: 700; min-width: 0; text-overflow: ellipsis; }
     .icon-btn {
       background: var(--line);
       color: var(--text);
@@ -119,21 +123,25 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
     }
-    .stage-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .stage-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
     .stage-btn {
       background: var(--panel);
       color: var(--muted);
       border: 1px solid #475569;
       border-radius: 8px;
-      padding: 7px 8px;
-      font-size: 0.8rem;
+      padding: 7px 6px;
+      font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .stage-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
-    .pallet-bar { display: flex; gap: 6px; align-items: center; }
-    .pallet-select { flex: 1; font-weight: 700; color: var(--accent); }
+    .pallet-bar { display: flex; gap: 6px; align-items: center; width: 100%; }
+    .pallet-select { flex: 1; font-weight: 700; color: var(--accent); min-width: 0; }
     .next-pallet-btn {
       background: #0284c7;
       color: #fff;
@@ -144,29 +152,39 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
     }
+    /* 修正異常列超出手機螢幕寬度：改為彈性換行並限制 min-width: 0 */
     .abnormal-box {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       background: rgba(239, 68, 68, 0.12);
       border: 1px solid rgba(239, 68, 68, 0.4);
       border-radius: 8px;
-      padding: 5px 10px;
+      padding: 6px 8px;
+      width: 100%;
     }
     .abnormal-box.checked { background: rgba(239, 68, 68, 0.28); border-color: var(--danger); }
     .abnormal-label {
       display: flex;
       align-items: center;
       gap: 5px;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 700;
       color: #fca5a5;
-      white-space: nowrap;
       cursor: pointer;
+      flex-shrink: 0;
     }
-    .abnormal-label input { width: 16px; height: 16px; accent-color: var(--danger); }
-    .abnormal-input { flex: 1; padding: 4px 8px !important; font-size: 0.78rem !important; }
+    .abnormal-label input { width: 16px; height: 16px; accent-color: var(--danger); flex-shrink: 0; }
+    .abnormal-input {
+      flex: 1 1 120px;
+      min-width: 0;
+      width: 100%;
+      padding: 5px 8px !important;
+      font-size: 0.76rem !important;
+    }
     .viewport {
       position: relative;
       flex: 1;
@@ -175,8 +193,15 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      touch-action: none; /* 允許雙指捏合手勢控制變焦，不觸發網頁整頁縮放 */
     }
-    video { width: 100%; height: 100%; object-fit: cover; }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform-origin: center center;
+      transition: transform 0.05s linear;
+    }
     .flash-overlay {
       position: absolute;
       inset: 0;
@@ -204,6 +229,21 @@
       z-index: 15;
     }
     .shot-toast.show { opacity: 1; }
+    .zoom-pill {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid #475569;
+      color: var(--accent);
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 14;
+    }
     .overlay-msg {
       position: absolute;
       inset: 0;
@@ -244,11 +284,35 @@
       padding: 6px 12px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
     }
-    .zoom-wrap { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); }
-    input[type="range"] { flex: 1; accent-color: var(--accent); }
-    .zoom-val { font-size: 0.75rem; font-weight: 700; color: var(--accent); min-width: 36px; text-align: right; }
+    .zoom-hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .zoom-val {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--accent);
+      background: #0b1120;
+      border: 1px solid #334155;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .zoom-reset-btn {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #475569;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .torch-btn {
       background: var(--line);
       color: var(--text);
@@ -258,11 +322,12 @@
       font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
     .torch-btn.on { background: var(--warn); color: #0f172a; border-color: var(--warn); }
     .strip-section { background: #0b1120; border-top: 1px solid var(--line); padding: 6px 12px; }
     .strip-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
-    .strip-actions { display: flex; gap: 10px; }
+    .strip-actions { display: flex; gap: 10px; flex-shrink: 0; }
     .link-btn { background: none; border: none; color: var(--accent); font-size: 0.72rem; font-weight: 700; cursor: pointer; }
     .link-btn.danger { color: var(--danger); }
     .strip-list { display: flex; gap: 6px; overflow-x: auto; min-height: 52px; align-items: center; }
@@ -293,29 +358,29 @@
     }
     .controls {
       background-color: var(--panel);
-      padding: 10px 14px 18px;
+      padding: 10px 12px 18px;
       border-top: 1px solid var(--line);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       z-index: 10;
     }
     .ctrl-btn {
       background: var(--line);
       color: var(--text);
       border: 1px solid #475569;
-      padding: 9px 10px;
+      padding: 9px 9px;
       border-radius: 10px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
     }
     .ctrl-btn.done-btn { background: #14532d; border-color: var(--success); color: #bbf7d0; }
     .shutter-btn {
-      width: 66px;
-      height: 66px;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
       background: #fff;
       border: 5px solid #94a3b8;
@@ -369,21 +434,22 @@
     <div class="abnormal-box" id="abnormalBox">
       <label class="abnormal-label">
         <input type="checkbox" id="abnormalCheck" />
-        🚨 異常（先勾再拍）
+        🚨 異常（先勾再拍，推播 Teams）
       </label>
       <input type="text" id="abnormalNote" class="abnormal-input" placeholder="異常備註（選填）" />
     </div>
   </div>
 
-  <div class="viewport">
+  <div class="viewport" id="viewport">
     <video id="video" autoplay playsinline muted></video>
     <div class="flash-overlay" id="flashOverlay"></div>
     <div class="shot-toast" id="shotToast">已拍照並排入上傳</div>
+    <div class="zoom-pill" id="zoomPill">🤏 雙指捏合縮放 · 1.0x</div>
     <div class="overlay-msg" id="overlayMsg">
       <div style="font-size: 1.8rem;">📸</div>
       <h2 style="font-size: 1rem;">理資堂現場連拍（拍完即背景自動上傳）</h2>
       <p id="overlayText" style="font-size: 0.8rem; color: var(--muted); line-height: 1.45;">
-        先選好上方「櫃號」與「拆櫃／理貨」，拍照後自動依命名規則上傳至雲端並寫入表單；若遇已結案單號會自動清除本機暫存。
+        先選好上方「櫃號」與「拆櫃／理貨」，拍照後自動依命名規則上傳至雲端並寫入表單；畫面支援雙指手勢拉近縮小。
       </p>
       <button class="primary-btn" id="startBtn">啟動相機</button>
       <button class="secondary-btn" id="nativeFallbackBtn">📱 改用手機原生相機</button>
@@ -391,10 +457,10 @@
   </div>
 
   <div class="optics-bar">
-    <div class="zoom-wrap">
-      <span>🔍 變焦</span>
-      <input type="range" id="zoomSlider" min="1" max="1" step="0.1" value="1" disabled />
-      <span class="zoom-val" id="zoomVal">N/A</span>
+    <div class="zoom-hint">
+      <span>🤏 雙指畫面縮放：</span>
+      <span class="zoom-val" id="zoomVal">1.0x</span>
+      <button class="zoom-reset-btn" id="zoomResetBtn">1x 重置</button>
     </div>
     <button class="torch-btn" id="torchBtn" disabled>💡 閃光燈</button>
   </div>
@@ -460,10 +526,12 @@
     const abnormalBox = document.getElementById('abnormalBox');
     const abnormalCheck = document.getElementById('abnormalCheck');
     const abnormalNote = document.getElementById('abnormalNote');
+    const viewport = document.getElementById('viewport');
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const flashOverlay = document.getElementById('flashOverlay');
     const shotToast = document.getElementById('shotToast');
+    const zoomPill = document.getElementById('zoomPill');
     const overlayMsg = document.getElementById('overlayMsg');
     const overlayText = document.getElementById('overlayText');
     const startBtn = document.getElementById('startBtn');
@@ -473,8 +541,8 @@
     const switchBtn = document.getElementById('switchBtn');
     const shutterBtn = document.getElementById('shutterBtn');
     const notifyDoneBtn = document.getElementById('notifyDoneBtn');
-    const zoomSlider = document.getElementById('zoomSlider');
     const zoomVal = document.getElementById('zoomVal');
+    const zoomResetBtn = document.getElementById('zoomResetBtn');
     const torchBtn = document.getElementById('torchBtn');
     const syncBadge = document.getElementById('syncBadge');
     const queueSummary = document.getElementById('queueSummary');
@@ -498,6 +566,14 @@
     let facingMode = 'environment', torchOn = false, isSwitching = false;
     let ordersData = [], currentStage = '拆櫃', photos = [];
     let isUploadingWorkerRunning = false, viewingIndex = -1, deferredPrompt = null;
+
+    // 雙指捏合變焦狀態（支援硬體 optical/sensor zoom，iOS Safari 不支援硬體 zoom 時自動退回數位裁切變焦）
+    let currentZoom = 1.0;
+    let minZoom = 1.0;
+    let maxZoom = 4.0;
+    let hardwareZoomSupported = false;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1.0;
 
     function getGasUrl() {
       return (localStorage.getItem('WODCAM_GAS_URL') || DEFAULT_GAS_API_URL).trim();
@@ -576,36 +652,24 @@
     }
 
     async function fetchOrdersPool() {
-  const url = getGasUrl();
-  syncBadge.textContent = '同步單號中...';
-  syncBadge.className = 'badge warn';
-  try {
-    const resp = await fetch(`${url}?action=getOrders&t=${Date.now()}`, { redirect: 'follow' });
-    const text = await resp.text();
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}：${text.slice(0, 80)}`);
+      const url = getGasUrl();
+      syncBadge.textContent = '同步單號中...';
+      syncBadge.className = 'badge warn';
+      try {
+        const resp = await fetch(`${url}?action=getOrders&t=${Date.now()}`, { redirect: 'follow' });
+        const json = await resp.json();
+        if (!json.ok) throw new Error(json.error || '讀取失敗');
+        ordersData = json.orders || [];
+        renderOrderOptions();
+        await purgeClosedContainerPhotosFromLocal();
+        syncBadge.textContent = `單號池 ${ordersData.length} 櫃`;
+        syncBadge.className = 'badge ok';
+      } catch (err) {
+        syncBadge.textContent = '離線模式';
+        syncBadge.className = 'badge warn';
+        orderSelect.innerHTML = '<option value="">⚠️ 無法連線單號池（請點右上⚙️確認網址）</option>';
+      }
     }
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch (_) {
-      throw new Error(`非 JSON 回應：${text.slice(0, 80)}`);
-    }
-    if (!json.ok) {
-      throw new Error(json.error || '回傳 ok: false');
-    }
-    ordersData = json.orders || [];
-    renderOrderOptions();
-    await purgeClosedContainerPhotosFromLocal();
-    syncBadge.textContent = `單號池 ${ordersData.length} 櫃`;
-    syncBadge.className = 'badge ok';
-  } catch (err) {
-    const reason = (err && err.message) ? err.message : String(err || '未知錯誤');
-    syncBadge.textContent = '連線失敗';
-    syncBadge.className = 'badge warn';
-    orderSelect.innerHTML = `<option value="">⚠️ ${reason}（點右上⚙️確認網址）</option>`;
-  }
-}
 
     function renderOrderOptions() {
       const prevVal = orderSelect.value;
@@ -776,9 +840,71 @@
       stripList.scrollLeft = stripList.scrollWidth;
     }
 
+    /* ---------------- 雙指手勢變焦（支援硬體變焦 + iOS 數位裁切變焦） ---------------- */
+    async function applyZoomLevel(targetZoom) {
+      const clamped = Math.max(minZoom, Math.min(maxZoom, Number(targetZoom)));
+      currentZoom = clamped;
+      const label = `${clamped.toFixed(1)}x`;
+      zoomVal.textContent = label;
+      zoomPill.textContent = `🤏 雙指縮放 · ${label}`;
+
+      if (hardwareZoomSupported && videoTrack) {
+        video.style.transform = 'scale(1)';
+        try {
+          await videoTrack.applyConstraints({ advanced: [{ zoom: clamped }] });
+        } catch (_) {}
+      } else {
+        // iOS Safari 等不支援原生 track zoom 時，透過畫面放大＋拍照同步裁切達成實際變焦效果
+        const digitalScale = clamped / minZoom;
+        video.style.transform = `scale(${digitalScale})`;
+      }
+    }
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    viewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        pinchStartDist = getTouchDistance(e.touches);
+        pinchStartZoom = currentZoom;
+      }
+    }, { passive: false });
+
+    viewport.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const dist = getTouchDistance(e.touches);
+        const ratio = dist / pinchStartDist;
+        applyZoomLevel(pinchStartZoom * ratio);
+      }
+    }, { passive: false });
+
+    viewport.addEventListener('touchend', () => {
+      pinchStartDist = 0;
+    });
+
+    zoomResetBtn.addEventListener('click', () => {
+      applyZoomLevel(minZoom);
+    });
+
     function stopCamera() {
       if (stream) { stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} }); stream = null; }
-      videoTrack = null; capabilities = {}; zoomSlider.disabled = true; torchBtn.disabled = true; torchOn = false; torchBtn.classList.remove('on');
+      videoTrack = null;
+      capabilities = {};
+      hardwareZoomSupported = false;
+      minZoom = 1.0;
+      maxZoom = 4.0;
+      currentZoom = 1.0;
+      video.style.transform = 'scale(1)';
+      zoomVal.textContent = '1.0x';
+      zoomPill.textContent = '🤏 雙指捏合縮放 · 1.0x';
+      torchBtn.disabled = true;
+      torchOn = false;
+      torchBtn.classList.remove('on');
     }
 
     async function startCamera() {
@@ -791,27 +917,30 @@
         video.srcObject = stream;
         videoTrack = stream.getVideoTracks()[0] || null;
         await video.play();
+
         if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
           capabilities = videoTrack.getCapabilities();
-          if (capabilities.zoom) {
-            zoomSlider.min = capabilities.zoom.min; zoomSlider.max = capabilities.zoom.max;
-            zoomSlider.step = capabilities.zoom.step || 0.1; zoomSlider.value = capabilities.zoom.min;
-            zoomSlider.disabled = false; zoomVal.textContent = `${Number(zoomSlider.value).toFixed(1)}x`;
+          if (capabilities.zoom && typeof capabilities.zoom.min === 'number' && typeof capabilities.zoom.max === 'number') {
+            hardwareZoomSupported = true;
+            minZoom = capabilities.zoom.min;
+            maxZoom = capabilities.zoom.max;
+            const settings = typeof videoTrack.getSettings === 'function' ? videoTrack.getSettings() : {};
+            currentZoom = settings.zoom || minZoom;
+          } else {
+            hardwareZoomSupported = false;
+            minZoom = 1.0;
+            maxZoom = 4.0;
+            currentZoom = 1.0;
           }
           if (capabilities.torch) torchBtn.disabled = false;
         }
+        await applyZoomLevel(currentZoom);
       } catch (err) {
         overlayMsg.classList.remove('hidden');
         overlayText.textContent = `網頁相機無法開啟（${err.name}），可改用「手機原生相機」。`;
       }
       isSwitching = false;
     }
-
-    zoomSlider.addEventListener('input', async (e) => {
-      const val = parseFloat(e.target.value);
-      zoomVal.textContent = `${val.toFixed(1)}x`;
-      if (videoTrack && capabilities.zoom) { try { await videoTrack.applyConstraints({ advanced: [{ zoom: val }] }); } catch (_) {} }
-    });
 
     torchBtn.addEventListener('click', async () => {
       if (!videoTrack || !capabilities.torch) return;
@@ -824,11 +953,25 @@
       if (!video.videoWidth || !video.videoHeight) return;
       flashOverlay.classList.add('active');
       setTimeout(() => flashOverlay.classList.remove('active'), 100);
+
+      const srcW = video.videoWidth;
+      const srcH = video.videoHeight;
+      // 若使用數位變焦（iOS Safari），依目前倍率從中央裁切對應視野，確保拍下來的照片與預覽放大一致
+      const digitalScale = hardwareZoomSupported ? 1 : (currentZoom / minZoom);
+      const cropW = Math.round(srcW / digitalScale);
+      const cropH = Math.round(srcH / digitalScale);
+      const cropX = Math.round((srcW - cropW) / 2);
+      const cropY = Math.round((srcH - cropH) / 2);
+
       const maxW = 1600;
-      let w = video.videoWidth, h = video.videoHeight;
-      if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+      let outW = cropW, outH = cropH;
+      if (outW > maxW) {
+        outH = Math.round((outH * maxW) / outW);
+        outW = maxW;
+      }
+      canvas.width = outW;
+      canvas.height = outH;
+      canvas.getContext('2d').drawImage(video, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
       enqueueCapturedImage(canvas.toDataURL('image/jpeg', 0.84));
     });
 
