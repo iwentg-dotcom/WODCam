@@ -1,870 +1,173 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WODCam - 連拍＋變焦＋閃光燈＋本機暫存</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --accent: #38bdf8;
-      --success: #22c55e;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-      background-color: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      height: 100dvh;
-      overflow: hidden;
-    }
-
-    header {
-      background-color: var(--panel);
-      padding: 10px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid #334155;
-      z-index: 10;
-      gap: 8px;
-    }
-
-    header h1 {
-      font-size: 0.98rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    .header-badges {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .badge {
-      font-size: 0.72rem;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: #334155;
-      color: var(--accent);
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    .badge.db-ok {
-      color: var(--success);
-    }
-
-    .viewport {
-      position: relative;
-      flex: 1;
-      background: #000;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .flash-overlay {
-      position: absolute;
-      inset: 0;
-      background: #fff;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.12s ease-out;
-    }
-
-    .flash-overlay.active {
-      opacity: 0.75;
-      transition: none;
-    }
-
-    .shot-toast {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid var(--success);
-      color: #fff;
-      font-size: 0.78rem;
-      padding: 5px 12px;
-      border-radius: 999px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-      white-space: nowrap;
-    }
-
-    .shot-toast.show {
-      opacity: 1;
-    }
-
-    .overlay-msg {
-      position: absolute;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.94);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      text-align: center;
-      gap: 14px;
-      z-index: 20;
-    }
-
-    .overlay-msg.hidden {
-      display: none;
-    }
-
-    .primary-btn {
-      background: var(--accent);
-      color: #0f172a;
-      border: none;
-      padding: 12px 22px;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .secondary-btn {
-      background: #334155;
-      color: var(--text);
-      border: 1px solid #475569;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    /* 變焦與閃光燈工具列 */
-    .optics-bar {
-      background: #131c31;
-      border-top: 1px solid #334155;
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .zoom-wrap {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .zoom-wrap label {
-      font-size: 0.78rem;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent);
-    }
-
-    input[type="range"]:disabled {
-      opacity: 0.35;
-    }
-
-    .zoom-val {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--accent);
-      min-width: 40px;
-      text-align: right;
-    }
-
-    .torch-btn {
-      background: #334155;
-      color: var(--text);
-      border: 1px solid #475569;
-      padding: 7px 11px;
-      border-radius: 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .torch-btn.on {
-      background: var(--warn);
-      color: #0f172a;
-      border-color: var(--warn);
-    }
-
-    button:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-
-    /* 連拍縮圖列 */
-    .strip-section {
-      background: #0b1120;
-      border-top: 1px solid #334155;
-      padding: 8px 12px;
-    }
-
-    .strip-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .clear-btn {
-      background: none;
-      border: none;
-      color: var(--danger);
-      font-size: 0.75rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .strip-list {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      min-height: 62px;
-      align-items: center;
-    }
-
-    .strip-empty {
-      font-size: 0.75rem;
-      color: #64748b;
-    }
-
-    .thumb-item {
-      position: relative;
-      flex: 0 0 auto;
-      width: 58px;
-      height: 58px;
-      border-radius: 8px;
-      overflow: hidden;
-      border: 2px solid #475569;
-      cursor: pointer;
-    }
-
-    .thumb-item img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .thumb-num {
-      position: absolute;
-      bottom: 2px;
-      right: 2px;
-      background: rgba(0, 0, 0, 0.75);
-      color: #fff;
-      font-size: 0.65rem;
-      padding: 1px 4px;
-      border-radius: 4px;
-    }
-
-    /* 底部操作區 */
-    .controls {
-      background-color: var(--panel);
-      padding: 12px 16px 22px;
-      border-top: 1px solid #334155;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 10;
-    }
-
-    .ctrl-btn {
-      background: #334155;
-      color: var(--text);
-      border: 1px solid #475569;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .shutter-btn {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      background: #fff;
-      border: 5px solid #94a3b8;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #0f172a;
-      font-size: 0.75rem;
-      font-weight: 800;
-    }
-
-    .shutter-btn:active {
-      transform: scale(0.92);
-      background: #e2e8f0;
-    }
-
-    /* 單張檢視 Modal */
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: #000;
-      z-index: 50;
-      display: none;
-      flex-direction: column;
-    }
-
-    .modal.open {
-      display: flex;
-    }
-
-    .modal-top {
-      padding: 12px 16px;
-      background: rgba(15, 23, 42, 0.92);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.85rem;
-    }
-
-    .modal-img-wrap {
-      flex: 1;
-      overflow: auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-img-wrap img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }
-
-    .modal-img-wrap img.zoomed {
-      max-width: none;
-      max-height: none;
-      width: 200%;
-    }
-
-    .modal-bottom {
-      padding: 14px 16px 24px;
-      background: var(--panel);
-      display: flex;
-      gap: 10px;
-    }
-
-    .modal-bottom button {
-      flex: 1;
-      padding: 12px;
-      border-radius: 10px;
-      border: none;
-      font-size: 0.88rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>單號池作業系統</title>
+  <!-- PWA Manifest 設定 -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="apple-touch-icon" href="AppIcon-192.jpg">
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
+<body class="bg-gray-100 text-gray-800 font-sans antialiased">
 
-  <header>
-    <h1>📦 WODCam 連拍模式</h1>
-    <div class="header-badges">
-      <span class="badge db-ok" id="dbBadge">DB 載入中</span>
-      <span class="badge" id="countBadge">已拍 0 張</span>
-    </div>
-  </header>
+  <div class="max-w-3xl mx-auto p-4">
+    <!-- 頂部標題與狀態篩選 -->
+    <header class="bg-white rounded-xl shadow-sm p-4 mb-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl font-bold text-blue-600">單號池管理系統</h1>
+        <!-- Android PWA 安裝按鈕 (預設隱藏，支援時自動顯示) -->
+        <button id="installAppBtn" class="hidden bg-green-600 text-white text-xs px-3 py-1.5 rounded-full font-medium shadow hover:bg-green-700 transition">
+          + 安裝 App
+        </button>
+      </div>
 
-  <div class="viewport">
-    <video id="video" autoplay playsinline muted></video>
-    <div class="flash-overlay" id="flashOverlay"></div>
-    <div class="shot-toast" id="shotToast">已加入第 1 張</div>
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <label for="statusFilter" class="text-sm font-medium text-gray-600 whitespace-nowrap">作業狀態：</label>
+        <select id="statusFilter" class="w-full sm:w-auto border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <!-- 預設選中「待作業」 -->
+          <option value="待作業" selected>待作業</option>
+          <option value="作業中">作業中</option>
+          <option value="已完成">已完成</option>
+          <option value="全部">全部單號</option>
+        </select>
+        <button onclick="fetchOrders()" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 transition whitespace-nowrap">
+          重新整理
+        </button>
+      </div>
+    </header>
 
-    <div class="overlay-msg" id="overlayMsg">
-      <div style="font-size: 2rem;">📸</div>
-      <h2 style="font-size: 1.05rem;">連續拍攝測試</h2>
-      <p id="overlayText" style="font-size: 0.85rem; color: var(--muted); line-height: 1.5;">
-        照片會自動暫存在手機 IndexedDB，關掉或重整分頁也不會遺失（按「全部清除」才會清空）。
-      </p>
-      <button class="primary-btn" id="startBtn">啟動相機</button>
-      <button class="secondary-btn" id="nativeFallbackBtn">📱 改用原生相機（單張）</button>
-    </div>
-  </div>
-
-  <!-- 變焦＋閃光燈控制列 -->
-  <div class="optics-bar">
-    <div class="zoom-wrap">
-      <label for="zoomSlider">🔍 變焦</label>
-      <input type="range" id="zoomSlider" min="1" max="1" step="0.1" value="1" disabled />
-      <span class="zoom-val" id="zoomVal">N/A</span>
-    </div>
-    <button class="torch-btn" id="torchBtn" disabled>💡 閃光燈</button>
-  </div>
-
-  <!-- 連拍縮圖列 -->
-  <div class="strip-section">
-    <div class="strip-header">
-      <span>本機暫存列（重整／關分頁仍保留）</span>
-      <button class="clear-btn" id="clearAllBtn">全部清除</button>
-    </div>
-    <div class="strip-list" id="stripList">
-      <span class="strip-empty">尚未拍攝照片</span>
-    </div>
-  </div>
-
-  <!-- 底部控制列 -->
-  <div class="controls">
-    <button class="ctrl-btn" id="switchBtn">🔄 切鏡頭</button>
-    <button class="shutter-btn" id="shutterBtn">連拍</button>
-    <button class="ctrl-btn" id="nativeBtn">📱 原生</button>
-  </div>
-
-  <input type="file" id="nativeInput" accept="image/*" capture="environment" style="display: none;" />
-  <canvas id="canvas" style="display: none;"></canvas>
-
-  <!-- 單張檢視 Modal -->
-  <div class="modal" id="modal">
-    <div class="modal-top">
-      <span id="modalTitle" style="color: var(--accent); font-weight: 700;">第 1 張</span>
-      <span id="modalRes" style="color: var(--muted); font-size: 0.78rem;">-- x --</span>
-    </div>
-    <div class="modal-img-wrap">
-      <img id="modalImg" alt="檢視照片" />
-    </div>
-    <div class="modal-bottom">
-      <button style="background: #475569; color: #fff;" id="closeModalBtn">返回連拍</button>
-      <button style="background: var(--accent); color: #0f172a;" id="zoomModalBtn">🔍 放大</button>
-      <button style="background: var(--danger); color: #fff;" id="deletePhotoBtn">🗑️ 刪除</button>
-    </div>
+    <!-- 單號列表容器 -->
+    <main id="orderList" class="space-y-3">
+      <div class="text-center py-10 text-gray-400">載入資料中...</div>
+    </main>
   </div>
 
   <script>
-    const DB_NAME = 'WODCamDB';
-    const DB_VERSION = 1;
-    const STORE_NAME = 'burst_photos';
+    // 請替換為您部署後的 GAS 網頁應用程式網址 (exec)
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwcFvFOT0aUo9Yb7zxQBEhy9nsVwZNtbxlfnnIbGeRYPQnPRQdv7fzzmV_H2AOWNzVT/exec';
 
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const flashOverlay = document.getElementById('flashOverlay');
-    const shotToast = document.getElementById('shotToast');
-    const overlayMsg = document.getElementById('overlayMsg');
-    const overlayText = document.getElementById('overlayText');
-    const startBtn = document.getElementById('startBtn');
-    const nativeFallbackBtn = document.getElementById('nativeFallbackBtn');
-    const nativeBtn = document.getElementById('nativeBtn');
-    const nativeInput = document.getElementById('nativeInput');
-    const switchBtn = document.getElementById('switchBtn');
-    const shutterBtn = document.getElementById('shutterBtn');
-
-    const zoomSlider = document.getElementById('zoomSlider');
-    const zoomVal = document.getElementById('zoomVal');
-    const torchBtn = document.getElementById('torchBtn');
-
-    const dbBadge = document.getElementById('dbBadge');
-    const countBadge = document.getElementById('countBadge');
-    const stripList = document.getElementById('stripList');
-    const clearAllBtn = document.getElementById('clearAllBtn');
-
-    const modal = document.getElementById('modal');
-    const modalTitle = document.getElementById('modalTitle');
-    const modalRes = document.getElementById('modalRes');
-    const modalImg = document.getElementById('modalImg');
-    const closeModalBtn = document.getElementById('closeModalBtn');
-    const zoomModalBtn = document.getElementById('zoomModalBtn');
-    const deletePhotoBtn = document.getElementById('deletePhotoBtn');
-
-    let db = null;
-    let stream = null;
-    let videoTrack = null;
-    let capabilities = {};
-    let facingMode = 'environment';
-    let torchOn = false;
-    let photos = []; // { id, src, width, height, createdAt }
-    let viewingIndex = -1;
-    let isSwitching = false;
-    let toastTimer = null;
-    let zoomTimer = null;
-
-    /* ---------------- IndexedDB 儲存層 ---------------- */
-    function openDatabase() {
-      return new Promise((resolve, reject) => {
-        if (!('indexedDB' in window)) {
-          reject(new Error('瀏覽器不支援 IndexedDB'));
-          return;
-        }
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-        request.onupgradeneeded = (event) => {
-          const database = event.target.result;
-          if (!database.objectStoreNames.contains(STORE_NAME)) {
-            database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
-          }
-        };
-
-        request.onsuccess = (event) => {
-          db = event.target.result;
-          resolve(db);
-        };
-
-        request.onerror = () => {
-          reject(request.error || new Error('開啟 IndexedDB 失敗'));
-        };
+    // 1. 註冊 Service Worker (Android Chrome 安裝 App 必要條件)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('Service Worker 註冊成功:', reg.scope))
+          .catch(err => console.log('Service Worker 註冊失敗:', err));
       });
     }
 
-    function dbGetAllPhotos() {
-      return new Promise((resolve, reject) => {
-        if (!db) return resolve([]);
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function dbAddPhoto(photoObj) {
-      return new Promise((resolve, reject) => {
-        if (!db) return resolve(null);
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.add(photoObj);
-        req.onsuccess = () => resolve(req.result); // 回傳自動產生的 id
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function dbDeletePhoto(id) {
-      return new Promise((resolve, reject) => {
-        if (!db || id == null) return resolve();
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function dbClearAllPhotos() {
-      return new Promise((resolve, reject) => {
-        if (!db) return resolve();
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.clear();
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function initStorageAndRestore() {
-      try {
-        await openDatabase();
-        const saved = await dbGetAllPhotos();
-        saved.sort((a, b) => (a.id || 0) - (b.id || 0));
-        photos = saved;
-        dbBadge.textContent = '本機暫存已啟用';
-        dbBadge.className = 'badge db-ok';
-        renderStrip();
-        if (photos.length > 0) {
-          showToast(`已還原 ${photos.length} 張本機暫存照片`);
-        }
-      } catch (err) {
-        console.warn('IndexedDB 不可用:', err);
-        dbBadge.textContent = '僅記憶體暫存';
-        dbBadge.className = 'badge';
-        renderStrip();
-      }
-    }
-
-    /* ---------------- 相機控制層 ---------------- */
-    function resetOpticsUI() {
-      zoomSlider.disabled = true;
-      zoomSlider.min = 1;
-      zoomSlider.max = 1;
-      zoomSlider.value = 1;
-      zoomVal.textContent = 'N/A';
-      torchOn = false;
-      torchBtn.disabled = true;
-      torchBtn.classList.remove('on');
-    }
-
-    function stopCamera() {
-      if (stream) {
-        stream.getTracks().forEach(t => {
-          try { t.stop(); } catch (_) {}
-        });
-        stream = null;
-      }
-      videoTrack = null;
-      capabilities = {};
-      resetOpticsUI();
-      try {
-        video.pause();
-        video.srcObject = null;
-      } catch (_) {}
-    }
-
-    function setupOpticsCapabilities() {
-      if (!videoTrack) return;
-      capabilities = typeof videoTrack.getCapabilities === 'function' ? videoTrack.getCapabilities() : {};
-      const settings = typeof videoTrack.getSettings === 'function' ? videoTrack.getSettings() : {};
-
-      if (capabilities.zoom && typeof capabilities.zoom.min === 'number' && typeof capabilities.zoom.max === 'number') {
-        zoomSlider.min = capabilities.zoom.min;
-        zoomSlider.max = capabilities.zoom.max;
-        zoomSlider.step = capabilities.zoom.step || 0.1;
-        const curZoom = settings.zoom || capabilities.zoom.min;
-        zoomSlider.value = curZoom;
-        zoomSlider.disabled = false;
-        zoomVal.textContent = `${Number(curZoom).toFixed(1)}x`;
-      }
-
-      if (capabilities.torch) {
-        torchBtn.disabled = false;
-      }
-    }
-
-    async function startCamera() {
-      if (isSwitching) return;
-      isSwitching = true;
-      stopCamera();
-      await new Promise(r => setTimeout(r, 250));
-      overlayMsg.classList.add('hidden');
-
-      const options = [
-        { audio: false, video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } } },
-        { audio: false, video: { facingMode: facingMode } },
-        { audio: false, video: true }
-      ];
-
-      let ok = false;
-      let lastErr = null;
-      for (const opt of options) {
-        try {
-          stream = await navigator.mediaDevices.getUserMedia(opt);
-          video.srcObject = stream;
-          videoTrack = stream.getVideoTracks()[0] || null;
-          await video.play();
-          ok = true;
-          break;
-        } catch (err) {
-          lastErr = err;
-          stopCamera();
-          await new Promise(r => setTimeout(r, 150));
-        }
-      }
-
-      if (ok) {
-        setupOpticsCapabilities();
-      } else {
-        overlayMsg.classList.remove('hidden');
-        overlayText.textContent = `網頁連拍鏡頭無法開啟（${lastErr ? lastErr.name : '錯誤'}）。可改用「原生相機（單張）」。`;
-      }
-      isSwitching = false;
-    }
-
-    zoomSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      zoomVal.textContent = `${val.toFixed(1)}x`;
-      if (!videoTrack || !capabilities.zoom) return;
-
-      clearTimeout(zoomTimer);
-      zoomTimer = setTimeout(async () => {
-        try {
-          await videoTrack.applyConstraints({ advanced: [{ zoom: val }] });
-        } catch (_) {}
-      }, 80);
+    // 2. 監聽 Android Chrome 的安裝提示事件
+    let deferredPrompt;
+    const installBtn = document.getElementById('installAppBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
     });
 
-    torchBtn.addEventListener('click', async () => {
-      if (!videoTrack || !capabilities.torch) return;
-      const nextState = !torchOn;
-      try {
-        await videoTrack.applyConstraints({ advanced: [{ torch: nextState }] });
-        torchOn = nextState;
-        torchBtn.classList.toggle('on', torchOn);
-      } catch (_) {
-        torchOn = false;
-        torchBtn.classList.remove('on');
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          installBtn.classList.add('hidden');
+        }
+        deferredPrompt = null;
       }
     });
 
-    /* ---------------- 照片新增、縮圖與檢視 ---------------- */
-    function showToast(text) {
-      shotToast.textContent = text;
-      shotToast.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => shotToast.classList.remove('show'), 1100);
+    // 3. 頁面載入時自動以預設值「待作業」撈取資料
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('statusFilter').value = '待作業';
+      fetchOrders();
+    });
+
+    // 監聽下拉選單變更
+    document.getElementById('statusFilter').addEventListener('change', fetchOrders);
+
+    // 撈取單號資料
+    async function fetchOrders() {
+      const status = document.getElementById('statusFilter').value;
+      const listContainer = document.getElementById('orderList');
+      listContainer.innerHTML = '<div class="text-center py-10 text-gray-500">資料讀取中，請稍候...</div>';
+
+      try {
+        const response = await fetch(`${GAS_API_URL}?action=getOrders&status=${encodeURIComponent(status)}`);
+        const result = await response.json();
+
+        if (result.status === 'success') {
+          renderOrders(result.data);
+        } else {
+          listContainer.innerHTML = `<div class="text-center py-10 text-red-500">錯誤：${result.message}</div>`;
+        }
+      } catch (error) {
+        console.error(error);
+        listContainer.innerHTML = '<div class="text-center py-10 text-red-500">連線失敗，請檢查 GAS_API_URL 設定或網路狀態。</div>';
+      }
     }
 
-    function renderStrip() {
-      countBadge.textContent = `已拍 ${photos.length} 張`;
-      if (photos.length === 0) {
-        stripList.innerHTML = '<span class="strip-empty">尚未拍攝照片</span>';
+    // 渲染單號卡片
+    function renderOrders(orders) {
+      const listContainer = document.getElementById('orderList');
+      if (!orders || orders.length === 0) {
+        listContainer.innerHTML = '<div class="bg-white rounded-xl p-8 text-center text-gray-400 shadow-sm">目前沒有符合此狀態的單號</div>';
         return;
       }
-      stripList.innerHTML = '';
-      photos.forEach((p, idx) => {
-        const div = document.createElement('div');
-        div.className = 'thumb-item';
-        div.innerHTML = `<img src="${p.src}" alt="第${idx + 1}張" /><span class="thumb-num">${idx + 1}</span>`;
-        div.addEventListener('click', () => openModal(idx));
-        stripList.appendChild(div);
-      });
-      stripList.scrollLeft = stripList.scrollWidth;
+
+      listContainer.innerHTML = orders.map(order => `
+        <div class="bg-white rounded-xl p-4 shadow-sm border-l-4 ${getStatusBorderColor(order.status)} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-lg text-gray-800">${order.orderId}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full font-medium ${getStatusBadgeColor(order.status)}">${order.status}</span>
+            </div>
+            <p class="text-sm text-gray-600 mt-1">${order.content || '無備註內容'}</p>
+            <p class="text-xs text-gray-400 mt-1">建立時間：${order.timestamp || ''}</p>
+          </div>
+          <div class="flex gap-2 w-full sm:w-auto justify-end">
+            ${order.status === '待作業' ? `
+              <button onclick="updateStatus('${order.orderId}', '作業中')" class="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-amber-600 transition">開始作業</button>
+            ` : ''}
+            ${order.status !== '已完成' ? `
+              <button onclick="updateStatus('${order.orderId}', '已完成')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-emerald-700 transition">標記完成</button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
     }
 
-    async function saveNewPhoto(src, width, height, labelPrefix = '') {
-      const record = {
-        src,
-        width,
-        height,
-        createdAt: Date.now()
-      };
+    // 更新單號狀態
+    async function updateStatus(orderId, newStatus) {
+      if (!confirm(`確定要將單號 ${orderId} 變更為「${newStatus}」嗎？`)) return;
+
       try {
-        const assignedId = await dbAddPhoto(record);
-        if (assignedId != null) record.id = assignedId;
-      } catch (err) {
-        console.warn('寫入 IndexedDB 失敗，保留於記憶體:', err);
-      }
-      photos.push(record);
-      renderStrip();
-      showToast(`已暫存第 ${photos.length} 張${labelPrefix}`);
-    }
-
-    function takeBurstPhoto() {
-      if (!video.videoWidth || !video.videoHeight) return;
-
-      flashOverlay.classList.add('active');
-      setTimeout(() => flashOverlay.classList.remove('active'), 100);
-
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, w, h);
-
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      saveNewPhoto(dataUrl, w, h);
-    }
-
-    function openModal(idx) {
-      const item = photos[idx];
-      if (!item) return;
-      viewingIndex = idx;
-      modalImg.classList.remove('zoomed');
-      zoomModalBtn.textContent = '🔍 放大';
-      modalTitle.textContent = `第 ${idx + 1} / ${photos.length} 張`;
-      modalRes.textContent = `${item.width} × ${item.height}`;
-      modalImg.src = item.src;
-      modal.classList.add('open');
-    }
-
-    shutterBtn.addEventListener('click', takeBurstPhoto);
-
-    switchBtn.addEventListener('click', () => {
-      facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      startCamera();
-    });
-
-    startBtn.addEventListener('click', startCamera);
-
-    nativeBtn.addEventListener('click', () => nativeInput.click());
-    nativeFallbackBtn.addEventListener('click', () => nativeInput.click());
-
-    nativeInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          saveNewPhoto(ev.target.result, img.naturalWidth, img.naturalHeight, '（原生）');
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-      nativeInput.value = '';
-    });
-
-    clearAllBtn.addEventListener('click', async () => {
-      if (photos.length === 0) return;
-      try {
-        await dbClearAllPhotos();
-      } catch (err) {
-        console.warn('清除 IndexedDB 失敗:', err);
-      }
-      photos = [];
-      renderStrip();
-      showToast('已清除所有暫存照片');
-    });
-
-    closeModalBtn.addEventListener('click', () => {
-      modal.classList.remove('open');
-      viewingIndex = -1;
-    });
-
-    zoomModalBtn.addEventListener('click', () => {
-      const isZoomed = modalImg.classList.toggle('zoomed');
-      zoomModalBtn.textContent = isZoomed ? '縮小' : '🔍 放大';
-    });
-
-    deletePhotoBtn.addEventListener('click', async () => {
-      if (viewingIndex >= 0 && viewingIndex < photos.length) {
-        const target = photos[viewingIndex];
-        try {
-          if (target && target.id != null) {
-            await dbDeletePhoto(target.id);
-          }
-        } catch (err) {
-          console.warn('刪除單張 IndexedDB 資料失敗:', err);
+        const response = await fetch(GAS_API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'updateStatus', orderId: orderId, status: newStatus })
+        });
+        const result = await response.json();
+        if (result.status === 'success') {
+          fetchOrders(); // 重新整理列表
+        } else {
+          alert('更新失敗：' + result.message);
         }
-        photos.splice(viewingIndex, 1);
-        renderStrip();
+      } catch (error) {
+        alert('更新發生錯誤，請稍後再試');
       }
-      modal.classList.remove('open');
-      viewingIndex = -1;
-    });
+    }
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        stopCamera();
-        overlayMsg.classList.remove('hidden');
-      }
-    });
+    function getStatusBorderColor(status) {
+      if (status === '待作業') return 'border-blue-500';
+      if (status === '作業中') return 'border-amber-500';
+      return 'border-emerald-500';
+    }
 
-    // 啟動時先還原 IndexedDB 暫存照片
-    initStorageAndRestore();
+    function getStatusBadgeColor(status) {
+      if (status === '待作業') return 'bg-blue-100 text-blue-700';
+      if (status === '作業中') return 'bg-amber-100 text-amber-700';
+      return 'bg-emerald-100 text-emerald-700';
+    }
   </script>
 </body>
 </html>
