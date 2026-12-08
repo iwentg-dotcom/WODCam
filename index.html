@@ -576,24 +576,36 @@
     }
 
     async function fetchOrdersPool() {
-      const url = getGasUrl();
-      syncBadge.textContent = '同步單號中...';
-      syncBadge.className = 'badge warn';
-      try {
-        const resp = await fetch(`${url}?action=getOrders&t=${Date.now()}`, { redirect: 'follow' });
-        const json = await resp.json();
-        if (!json.ok) throw new Error(json.error || '讀取失敗');
-        ordersData = json.orders || [];
-        renderOrderOptions();
-        await purgeClosedContainerPhotosFromLocal();
-        syncBadge.textContent = `單號池 ${ordersData.length} 櫃`;
-        syncBadge.className = 'badge ok';
-      } catch (err) {
-        syncBadge.textContent = '離線模式';
-        syncBadge.className = 'badge warn';
-        orderSelect.innerHTML = '<option value="">⚠️ 無法連線單號池（請點右上⚙️確認網址）</option>';
-      }
+  const url = getGasUrl();
+  syncBadge.textContent = '同步單號中...';
+  syncBadge.className = 'badge warn';
+  try {
+    const resp = await fetch(`${url}?action=getOrders&t=${Date.now()}`, { redirect: 'follow' });
+    const text = await resp.text();
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}：${text.slice(0, 80)}`);
     }
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (_) {
+      throw new Error(`非 JSON 回應：${text.slice(0, 80)}`);
+    }
+    if (!json.ok) {
+      throw new Error(json.error || '回傳 ok: false');
+    }
+    ordersData = json.orders || [];
+    renderOrderOptions();
+    await purgeClosedContainerPhotosFromLocal();
+    syncBadge.textContent = `單號池 ${ordersData.length} 櫃`;
+    syncBadge.className = 'badge ok';
+  } catch (err) {
+    const reason = (err && err.message) ? err.message : String(err || '未知錯誤');
+    syncBadge.textContent = '連線失敗';
+    syncBadge.className = 'badge warn';
+    orderSelect.innerHTML = `<option value="">⚠️ ${reason}（點右上⚙️確認網址）</option>`;
+  }
+}
 
     function renderOrderOptions() {
       const prevVal = orderSelect.value;
