@@ -1,10 +1,24 @@
 {
-  "name": "WODCam Warehouse Camera Lab",
-  "short_name": "WODCam",
+  "name": "理資堂入庫作業系統",
+  "short_name": "理資堂",
+  "description": "理資堂入庫即時管理與作業狀態追蹤系統",
   "start_url": "./index.html",
-  "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
-  "orientation": "portrait"
+  "background_color": "#f3f4f6",
+  "theme_color": "#2563eb",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "AppIcon-192.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "AppIcon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
 }
